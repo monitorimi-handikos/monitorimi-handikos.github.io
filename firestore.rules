@@ -1,0 +1,164 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function owner() { return signed() && request.auth.token.email == 'monitorimihandikos@gmail.com'; }
+    function access() { return get(/databases/$(database)/documents/access/$(request.auth.token.email)).data; }
+    function staff() { return owner() || (signed() && access().active == true && access().role in ['admin','editor','viewer']); }
+    function admin() { return owner() || (signed() && access().active == true && access().role == 'admin'); }
+    function editor() { return owner() || (signed() && access().active == true && access().role in ['admin','editor']); }
+    function newRecord() {
+      return request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.version == 1 && request.resource.data.archived == false;
+    }
+    function updateRecord() {
+      return request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.version == resource.data.version + 1;
+    }
+    function text(d,k,max) { return d[k] is string && d[k].size() <= max; }
+    function date(d,k) { return d[k] is string && d[k].matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function positiveInt(n) { return n is int && n > 0 && n <= 1000000; }
+    function condition(c) { return c in ['E mirë','E re','Ka nevojë për riparim']; }
+    function person(d) { return text(d,'fullName',200) && text(d,'phone',80) && text(d,'personalNumber',10) && (d.personalNumber.matches('^[0-9]{10}$') || (admin() && d.get('anonymized',false) == true && d.personalNumber == '')); }
+    function equipmentValid(d) {
+      return text(d,'name',200) && text(d,'source',500) && text(d,'type',200) && date(d,'receivedDate') && condition(d.condition)
+        && positiveInt(d.quantity) && d.available is int && d.inUse is int && d.maintenance is int
+        && d.available >= 0 && d.inUse >= 0 && d.maintenance >= 0
+        && d.available+d.inUse+d.maintenance == d.quantity;
+    }
+    function movementValid(id,d) {
+      let m = d.lastMovement;
+      let loanPath = /databases/$(database)/documents/loans/$(m.id);
+      let returnPath = /databases/$(database)/documents/returns/$(m.id);
+      let repairPath = /databases/$(database)/documents/repairs/$(m.id);
+      return d.lastMovementDate >= resource.data.lastMovementDate && ((m.type == 'loan' && !exists(loanPath) && getAfter(loanPath).data.equipmentId == id && d.lastMovementDate == getAfter(loanPath).data.loanDate
+          && d.inUse == resource.data.inUse + getAfter(loanPath).data.quantity
+          && d.available == resource.data.available - getAfter(loanPath).data.quantity && d.maintenance == resource.data.maintenance)
+        || (m.type == 'return' && !exists(returnPath) && getAfter(returnPath).data.equipmentId == id && d.lastMovementDate == getAfter(returnPath).data.date
+          && d.inUse == resource.data.inUse - getAfter(returnPath).data.quantity
+          && ((getAfter(returnPath).data.condition == 'Ka nevojë për riparim' && d.maintenance == resource.data.maintenance + getAfter(returnPath).data.quantity && d.available == resource.data.available)
+            || (getAfter(returnPath).data.condition != 'Ka nevojë për riparim' && d.available == resource.data.available + getAfter(returnPath).data.quantity && d.maintenance == resource.data.maintenance)))
+        || (m.type == 'repair' && !exists(repairPath) && getAfter(repairPath).data.equipmentId == id && d.lastMovementDate == getAfter(repairPath).data.date
+          && d.maintenance == resource.data.maintenance - getAfter(repairPath).data.quantity
+          && d.available == resource.data.available + getAfter(repairPath).data.quantity && d.inUse == resource.data.inUse));
+    }
+    match /access/{email} {
+      allow get: if admin() || (signed() && email == request.auth.token.email);
+      allow list: if admin();
+      allow create, update: if admin() && email != 'monitorimihandikos@gmail.com'
+        && request.resource.data.keys().hasOnly(['role','active','updatedAt','updatedBy'])
+        && request.resource.data.role in ['admin','editor','viewer'] && request.resource.data.active is bool
+        && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    match /equipment/{id} {
+      allow read: if staff();
+      allow create: if editor() && newRecord() && equipmentValid(request.resource.data) && request.resource.data.inUse == 0
+        && request.resource.data.hasMovement == false && request.resource.data.lastMovementDate == request.resource.data.receivedDate
+        && ((request.resource.data.condition == 'Ka nevojë për riparim' && request.resource.data.maintenance == request.resource.data.quantity) || (request.resource.data.condition != 'Ka nevojë për riparim' && request.resource.data.available == request.resource.data.quantity));
+      allow update: if editor() && updateRecord() && equipmentValid(request.resource.data)
+        && ((!resource.data.hasMovement && !request.resource.data.hasMovement && request.resource.data.inUse == 0 && request.resource.data.lastMovementDate == request.resource.data.receivedDate
+              && ((request.resource.data.condition == 'Ka nevojë për riparim' && request.resource.data.maintenance == request.resource.data.quantity) || (request.resource.data.condition != 'Ka nevojë për riparim' && request.resource.data.available == request.resource.data.quantity)))
+          || (request.resource.data.quantity == resource.data.quantity && request.resource.data.receivedDate == resource.data.receivedDate && request.resource.data.condition == resource.data.condition
+              && ((request.resource.data.hasMovement == resource.data.hasMovement && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['available','inUse','maintenance','lastMovement','lastMovementDate']))
+                || (request.resource.data.hasMovement == true && movementValid(id,request.resource.data)))))
+        && (!request.resource.data.archived || request.resource.data.inUse == 0);
+      allow delete: if false;
+    }
+    match /loans/{id} {
+      allow read: if staff();
+      allow create: if editor() && newRecord() && person(request.resource.data) && positiveInt(request.resource.data.quantity)
+        && date(request.resource.data,'loanDate') && request.resource.data.returnedQuantity == 0
+        && get(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.archived == false
+        && getAfter(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.inUse == get(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.inUse + request.resource.data.quantity
+        && getAfter(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.available == get(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.available - request.resource.data.quantity;
+      allow update: if editor() && updateRecord() && person(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName','personalNumber','phone','notes','anonymized','returnedQuantity','lastReturnId','updatedAt','updatedBy','version'])
+        && request.resource.data.returnedQuantity is int && request.resource.data.returnedQuantity >= resource.data.returnedQuantity
+        && request.resource.data.returnedQuantity <= resource.data.quantity
+        && (request.resource.data.returnedQuantity == resource.data.returnedQuantity
+          || (!exists(/databases/$(database)/documents/returns/$(request.resource.data.lastReturnId))
+            && getAfter(/databases/$(database)/documents/returns/$(request.resource.data.lastReturnId)).data.loanId == id
+            && request.resource.data.returnedQuantity == resource.data.returnedQuantity + getAfter(/databases/$(database)/documents/returns/$(request.resource.data.lastReturnId)).data.quantity));
+      allow delete: if false;
+    }
+    match /returns/{id} {
+      allow read: if staff();
+      allow create: if editor() && newRecord() && positiveInt(request.resource.data.quantity) && date(request.resource.data,'date') && condition(request.resource.data.condition)
+        && request.resource.data.equipmentId == get(/databases/$(database)/documents/loans/$(request.resource.data.loanId)).data.equipmentId
+        && getAfter(/databases/$(database)/documents/loans/$(request.resource.data.loanId)).data.returnedQuantity == get(/databases/$(database)/documents/loans/$(request.resource.data.loanId)).data.returnedQuantity + request.resource.data.quantity
+        && getAfter(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.inUse == get(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.inUse - request.resource.data.quantity;
+      allow update, delete: if false;
+    }
+    match /members/{id} {
+      function valid(d) {return person(d) && text(d,'gender',80) && text(d,'address',500) && text(d,'municipality',200) && text(d,'birthDate',10) && date(d,'registeredDate') && date(d,'start') && date(d,'end') && d.end >= d.start && d.fee is number && d.fee >= 0 && d.fee <= 1000000;}
+      allow read: if staff();
+      allow create: if editor() && newRecord() && valid(request.resource.data);
+      allow update: if editor() && updateRecord() && valid(request.resource.data);
+      allow delete: if false;
+    }
+    match /repairs/{id} {
+      allow read: if staff();
+      allow create: if editor() && newRecord() && positiveInt(request.resource.data.quantity) && date(request.resource.data,'date')
+        && getAfter(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.lastMovement.id == id
+        && getAfter(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.maintenance == get(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.maintenance - request.resource.data.quantity;
+      allow update, delete: if false;
+    }
+    match /payments/{id} {
+      allow read: if staff();
+      allow create: if editor() && newRecord() && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000
+        && date(request.resource.data,'date') && text(request.resource.data,'method',100) && request.resource.data.voided == false
+        && exists(/databases/$(database)/documents/members/$(request.resource.data.memberId));
+      allow update: if editor() && updateRecord() && resource.data.voided == false && request.resource.data.voided == true
+        && text(request.resource.data,'voidReason',5000)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voided','voidReason','updatedAt','updatedBy','version']);
+      allow delete: if false;
+    }
+    match /agreements/{id} {
+      function valid(d) {return text(d,'institution',300) && text(d,'type',100) && text(d,'reference',200) && text(d,'purpose',5000) && text(d,'responsible',200) && date(d,'signedDate') && date(d,'start') && date(d,'end') && d.end >= d.start && d.value is number && d.value >= 0;}
+      allow read: if staff();
+      allow create: if editor() && newRecord() && valid(request.resource.data);
+      allow update: if editor() && updateRecord() && valid(request.resource.data);
+      allow delete: if false;
+      match /files/{fileId} {
+        allow read: if staff();
+        allow create: if editor() && exists(/databases/$(database)/documents/agreements/$(id))
+          && request.resource.data.keys().hasOnly(['name','size','chunks','createdAt','createdBy'])
+          && text(request.resource.data,'name',180) && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 5242880
+          && request.resource.data.chunks is int && request.resource.data.chunks > 0 && request.resource.data.chunks <= 12
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+        allow delete: if editor();
+        allow update: if false;
+        match /chunks/{chunkId} {
+          allow read: if staff();
+          allow create: if editor() && getAfter(/databases/$(database)/documents/agreements/$(id)/files/$(fileId)).data.chunks > request.resource.data.index
+            && request.resource.data.keys().hasOnly(['index','content']) && request.resource.data.index is int && request.resource.data.index >= 0
+            && request.resource.data.content is bytes && request.resource.data.content.size() <= 450000;
+          allow update: if false;
+          allow delete: if editor();
+        }
+      }
+    }
+    match /activities/{id} {
+      function valid(d) {return text(d,'name',300) && text(d,'type',100) && date(d,'date') && text(d,'location',500) && text(d,'purpose',5000) && text(d,'targetGroup',500) && text(d,'responsible',300) && d.participants is int && d.participants >= 0 && d.participants <= 1000000 && d.status in ['Planifikuar','Realizuar','Anuluar'];}
+      allow read: if staff();
+      allow create: if editor() && newRecord() && valid(request.resource.data);
+      allow update: if editor() && updateRecord() && valid(request.resource.data);
+      allow delete: if false;
+    }
+    match /audit/{id} {
+      allow read: if admin();
+      allow create: if editor() && request.resource.data.keys().hasOnly(['kind','recordId','action','at','actor','uid'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.actor == request.auth.token.email
+        && request.resource.data.at == request.time && text(request.resource.data,'kind',50) && text(request.resource.data,'recordId',254) && text(request.resource.data,'action',200);
+      allow update, delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
