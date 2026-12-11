@@ -48,6 +48,37 @@ service cloud.firestore {
           && d.maintenance == resource.data.maintenance - getAfter(repairPath).data.quantity
           && d.available == resource.data.available + getAfter(repairPath).data.quantity && d.inUse == resource.data.inUse));
     }
+    // A reader can reserve only the next immutable print reference for an
+    // existing record. The linked counter and reference must commit together.
+    function nextDocumentNumber(kind,n) {
+      let path = /databases/$(database)/documents/documentCounters/$(kind);
+      return n is int && n > 0 && n <= 999999999
+        && n == (exists(path) ? get(path).data.lastNumber : 0) + 1;
+    }
+    match /documentNumbers/{referenceId} {
+      allow read: if staff();
+      allow create: if staff()
+        && request.resource.data.keys().hasOnly(['kind','recordId','number','createdAt','createdBy'])
+        && request.resource.data.kind in ['loans','payments']
+        && text(request.resource.data,'recordId',100)
+        && referenceId == request.resource.data.kind + '_' + request.resource.data.recordId
+        && exists(/databases/$(database)/documents/$(request.resource.data.kind)/$(request.resource.data.recordId))
+        && request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid
+        && nextDocumentNumber(request.resource.data.kind,request.resource.data.number)
+        && getAfter(/databases/$(database)/documents/documentCounters/$(request.resource.data.kind)).data.lastNumber == request.resource.data.number
+        && getAfter(/databases/$(database)/documents/documentCounters/$(request.resource.data.kind)).data.recordId == request.resource.data.recordId;
+      allow update, delete: if false;
+    }
+    match /documentCounters/{kind} {
+      allow read: if staff() && kind in ['loans','payments'];
+      allow create, update: if staff() && kind in ['loans','payments']
+        && request.resource.data.keys().hasOnly(['lastNumber','recordId'])
+        && text(request.resource.data,'recordId',100)
+        && nextDocumentNumber(kind,request.resource.data.lastNumber)
+        && !exists(/databases/$(database)/documents/documentNumbers/$(kind + '_' + request.resource.data.recordId))
+        && getAfter(/databases/$(database)/documents/documentNumbers/$(kind + '_' + request.resource.data.recordId)).data.number == request.resource.data.lastNumber;
+      allow delete: if false;
+    }
     match /access/{email} {
       allow get: if admin() || (signed() && email == request.auth.token.email);
       allow list: if admin();

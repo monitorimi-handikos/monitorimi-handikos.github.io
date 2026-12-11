@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handoverDocument, paymentVoucher, documentReference } from './documents.js';
 
-const loan = { id: 'Abc123', fullName: 'Anëtari Test', personalNumber: '0000000001', phone: '000', equipmentName: 'Karrocë manuale', quantity: 3, returnedQuantity: 1, loanDate: '2026-02-01' };
+const loan = { id: 'Abc123', documentNumber: 1, fullName: 'Anëtari Test', personalNumber: '0000000001', phone: '000', equipmentName: 'Karrocë manuale', quantity: 3, returnedQuantity: 1, loanDate: '2026-02-01' };
 const member = { id: 'member', fullName: 'Anëtari Test', personalNumber: '0000000001', start: '2027-01-01', end: '2027-12-31', previousTerms: [{ start: '2026-01-01', end: '2026-12-31' }] };
-const payment = { id: 'Pay123', memberId: member.id, date: '2026-02-01', amount: 10, method: 'Para të gatshme' };
+const payment = { id: 'Pay123', documentNumber: 1, memberId: member.id, date: '2026-02-01', amount: 10, method: 'Para të gatshme' };
 
 test('equipment document contains only linked returns in date order and leaves space for the remainder', () => {
   const html = handoverDocument(loan, [
@@ -15,6 +15,9 @@ test('equipment document contains only linked returns in date order and leaves s
   assert.ok(html.indexOf('01.03.2026') < html.indexOf('01.04.2026'));
   assert.ok(!html.includes('JO KJO'));
   assert.match(html, /blank-return/);
+  assert.equal((html.match(/class="business-document handover-document"/g) || []).length, 2);
+  assert.match(html, /Kopja e përfituesit/);
+  assert.match(html, /Kopja e Handikos Ferizaj/);
   assert.match(html, /Ende në shfrytëzim: <strong>2/);
   assert.match(html, /Nënshkrimi i përfituesit/);
   assert.match(html, /Nënshkrimi i Handikos Ferizaj/);
@@ -23,8 +26,10 @@ test('equipment document contains only linked returns in date order and leaves s
 test('reference survives returns and completed loans do not offer blank return rows', () => {
   const complete = handoverDocument({ ...loan, returnedQuantity: 3 });
   assert.ok(!complete.includes('blank-return'));
-  assert.ok(complete.includes(documentReference('loans', loan.id)));
-  assert.notEqual(documentReference('loans', 'abc'), documentReference('loans', 'ABC'));
+  assert.ok(complete.includes(documentReference('loans', loan.documentNumber)));
+  assert.equal(documentReference('loans', 30000), 'DP-30000');
+  assert.equal(documentReference('loans', 30000000), 'DP-30000000');
+  assert.throws(() => documentReference('loans', undefined));
 });
 
 test('voucher produces matching copies for the paid amount and the historical membership term', () => {
@@ -34,7 +39,7 @@ test('voucher produces matching copies for the paid amount and the historical me
   assert.equal((html.match(/Vauçer i pagesës së anëtarësisë/g) || []).length, 2);
   assert.match(html, /01.01.2026 – 31.12.2026/);
   assert.ok(!html.includes('01.01.2027'));
-  assert.equal((html.match(/VP-Pay123/g) || []).length, 4);
+  assert.equal((html.match(/VP-00001/g) || []).length, 4);
   assert.match(html, /10,00/);
 });
 

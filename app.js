@@ -745,16 +745,19 @@ function showDialog(title, body, actions = "") {
   modal.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${h(title)}</h2><button type="button" class="icon-button" data-action="close" aria-label="Mbyll dritaren">${icon("close")}</button></div><div class="dialog-body">${body}</div>${actions ? `<div class="dialog-actions">${actions}</div>` : ""}`;
   if (!modal.open) modal.showModal();
 }
-function openDocument(kind, id) {
+async function openDocument(kind, id) {
   const record = data[kind]?.find(x => x.id === id);
   if (!record || !["loans", "payments"].includes(kind))
     throw Error("Dokumenti nuk u gjet. Hapeni sërish regjistrimin.");
+  const documentUser = user, documentRole = role;
+  const number = await store.getDocumentNumber(kind, id);
+  if (user !== documentUser || role !== documentRole) return;
   showDialog(
     kind === "loans" ? "Dokumenti i dorëzimit dhe kthimit" : "Vauçeri i pagesës",
-    `<p class="document-help no-print">Kontrolloni të dhënat, pastaj printoni ose zgjidhni “Ruaj si PDF” në dritaren e printimit. Nënshkrimet plotësohen në letër.${kind === "loans" ? " Ruajeni të njëjtin dokument edhe për kthimin e pajisjes." : " Dorëzojani njërën kopje anëtarit dhe ruajeni tjetrën për Handikos Ferizaj."}</p><div class="document-preview"></div>`,
+    `<p class="document-help no-print">Kontrolloni të dhënat, pastaj printoni ose zgjidhni “Ruaj si PDF” në dritaren e printimit. Nënshkrimet plotësohen në letër.${kind === "loans" ? " Dorëzojani njërën kopje përfituesit dhe ruajeni tjetrën për Handikos Ferizaj. Të dyja përfshijnë kthimin e pajisjes." : " Dorëzojani njërën kopje anëtarit dhe ruajeni tjetrën për Handikos Ferizaj."}</p><div class="document-preview"></div>`,
     act("Kthehu te regjistrimi", "detail", `data-kind="${kind}" data-id="${h(id)}"`) + act("Printo / Ruaj PDF", "print-document", "", "primary"),
   );
-  currentDocument = { kind, id };
+  currentDocument = { kind, id, number };
   modal.classList.add("document-dialog");
   refreshDocument();
 }
@@ -764,8 +767,8 @@ function refreshDocument() {
   const record = data[kind]?.find(x => x.id === id);
   if (!record || !user || !role) { modal.close(); return; }
   modal.querySelector(".document-preview").innerHTML = kind === "loans"
-    ? handoverDocument(record, data.returns)
-    : paymentVoucher(record, data.members.find(x => x.id === record.memberId));
+    ? handoverDocument({ ...record, documentNumber: currentDocument.number }, data.returns)
+    : paymentVoucher({ ...record, documentNumber: currentDocument.number }, data.members.find(x => x.id === record.memberId));
 }
 modal.addEventListener("close", () => {
   currentDocument = null;
@@ -1079,7 +1082,7 @@ document.addEventListener("click", async (e) => {
         detail(kind, id);
         break;
       case "document":
-        openDocument(kind, id);
+        await openDocument(kind, id);
         break;
       case "print-document": {
         refreshDocument();
@@ -1088,7 +1091,7 @@ document.addEventListener("click", async (e) => {
         await Promise.all([...modal.querySelectorAll("img")].map(img => img.decode().catch(() => {})));
         if (!currentDocument || !modal.open) break;
         const previousTitle = document.title;
-        document.title = `Handikos-Ferizaj-${documentReference(currentDocument.kind, currentDocument.id)}`;
+        document.title = `Handikos-Ferizaj-${documentReference(currentDocument.kind, currentDocument.number)}`;
         try { window.print(); } finally { document.title = previousTitle; }
         break;
       }

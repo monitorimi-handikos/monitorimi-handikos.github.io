@@ -1402,3 +1402,29 @@ main{width:100%;max-width:1480px;padding:34px 40px 0;flex:1}.page-head{margin-bo
 @media(max-width:1100px) and (min-width:721px){.sidebar{padding:20px 24px 0}nav{gap:0;justify-content:space-between}nav a{padding:15px 10px;font-size:10px;gap:7px}nav a .icon{display:none}main{padding:28px 24px 0}.topbar{padding:0 24px}footer{margin-left:-24px;margin-right:-24px;padding:20px 24px}}
 @media(max-width:720px){.shell{display:block}.workspace{display:contents}.topbar{order:initial;height:74px;background:#fff;border-bottom:3px solid #229deb;color:#435061;padding:0 18px;justify-content:space-between}.topbar .mobile-brand{display:block}.mobile-brand img{width:156px;height:40px;object-fit:contain}.topbar .mobile-menu{display:inline-flex;color:#0879bf;order:2}.topbar .crumb{display:none}.sidebar{position:fixed;top:0;left:-285px;bottom:0;width:270px;height:100dvh;z-index:20;padding:24px 17px;display:flex;gap:26px;align-items:stretch;overflow-y:auto;box-shadow:8px 0 32px #233f5926}.sidebar.open{left:0}.sidebar>.brand{display:block;width:auto}.sidebar .brand-location{display:block;border:0;padding:10px 0 0;font-size:11px}.sidebar>div:nth-child(2){border:0}.sidebar nav{display:grid;gap:4px}.sidebar nav a{padding:14px 12px;font-size:11px}.sidebar nav a .icon{display:inline-block}.sidebar-bottom{margin-top:auto;align-self:stretch}.sidebar .user{max-width:240px}.user-text{max-width:150px}.sidebar .nav-label{display:block;margin:0 12px 15px}main{padding:25px 16px 0}.page-head h1{font-size:25px}.intro-banner{padding:20px}.intro-banner h2{font-size:17px}.stat-top{font-size:11px;min-height:32px}.stat-value{font-size:27px}.stat-note{font-size:11px}.stat{padding:14px}.panel-head h2{font-size:12px}.panel-head p{font-size:11px}.text-link{font-size:10px}.quick-card{font-size:10px}footer{margin-left:-16px;margin-right:-16px;padding:20px 16px;flex-wrap:wrap;font-size:10px}.login-story{padding:30px 24px}.login-story .brand{padding:12px;gap:10px}.login-story .brand img{width:140px;height:36px}.login-story h1{font-size:30px}.login-main{padding:35px 24px}.login-story .brand-location{font-size:10px}.intro-badge{display:none}}
 @media print{.sidebar,.topbar,footer{display:none!important}main{padding:0!important}.shell{display:block}.workspace{display:contents}.panel,.stat,.report-card{box-shadow:none}.stat{border-top:2px solid #229deb}.login-story{background:#fff;color:#435061}}
+
+/* Matching copies of the equipment form share an A4 sheet and a cutting line. */
+.handover-copies{display:grid;gap:24px}
+.handover-document{break-inside:avoid;min-width:0}
+@media print{
+  .handover-copies{display:block}
+  .handover-document{font-size:9pt;line-height:1.25;min-height:136.5mm}
+  .handover-document+.handover-document{min-height:0;margin-top:0;padding-top:2mm;border-top:1px dashed #8395a5}
+  .handover-document .document-header{padding-bottom:6px}
+  .handover-document .document-header img{width:132px;height:34px}
+  .handover-document .document-header div{font-size:8pt}
+  .handover-document h2{font-size:12pt;margin:9px 0 3px}
+  .handover-document .document-reference{margin:0 0 8px;font-size:8pt}
+  .handover-document .document-fields{margin:8px 0;gap:4px 20px}
+  .handover-document .document-fields dt{font-size:7pt}
+  .handover-document .document-fields dd{font-size:9pt;margin-top:2px}
+  .handover-document .document-write-line,.handover-document .document-notes,.handover-confirmation{margin:8px 0;font-size:8pt}
+  .handover-document .document-signatures{margin:8px 0 8px;gap:24px}
+  .handover-document .document-signatures div{gap:8px}
+  .handover-document .document-signatures span,.handover-document .document-signatures strong{font-size:7pt}
+  .handover-document .document-returns h3{margin:10px 0 5px;padding-bottom:4px;font-size:9pt}
+  .handover-document .document-returns>p{margin:5px 0;font-size:8pt}
+  .handover-document th{font-size:6.5pt;padding:5px 4px}
+  .handover-document td{font-size:7pt;padding:8px 4px}
+  .handover-document .document-footer{font-size:6.5pt;margin-top:8px;padding-top:5px}
+}

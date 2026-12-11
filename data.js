@@ -144,5 +144,40 @@ export async function backup(data) {
   if(role!=='admin')throw Error('Kërkohet roli i administratorit.');
   const files=[];
   for(const a of data.agreements)for(const f of await listPDFs(a.id)){const blob=await readPDF(a.id,f),bytes=new Uint8Array(await blob.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));files.push({agreementId:a.id,...f,base64:btoa(binary)});}
-  return {format:'handikos-ferizaj-v1',exportedAt:new Date().toISOString(),records:data,files,access:await getAccess(),audit:await getAudit()};
+  const numbering={};
+  const numbers=await getDocs(collection(db,'documentNumbers'));numbering.documentNumbers=numbers.docs.map(d=>({id:d.id,...d.data()}));
+  const counters=await Promise.all(['loans','payments'].map(kind=>getDoc(doc(db,'documentCounters',kind))));
+  numbering.documentCounters=counters.filter(d=>d.exists()).map(d=>({id:d.id,...d.data()}));
+  return {numbering,format:'handikos-ferizaj-v1',exportedAt:new Date().toISOString(),records:data,files,access:await getAccess(),audit:await getAudit()};
+}
+
+// Print references are private, immutable metadata, separate from business records.
+// Authorized readers may reserve a number without changing a loan or payment.
+export async function getDocumentNumber(kind,id) {
+  if(!['loans','payments'].includes(kind)||!auth.currentUser||!role)throw Error('Nuk keni qasje në dokument.');
+  const ref=doc(db,'documentNumbers',`${kind}_${id}`),counter=doc(db,'documentCounters',kind);
+  const existing=await getDoc(ref);
+  if(existing.exists())return existing.data().number;
+  if(!navigator.onLine)throw Error('Lidhuni me internetin për të numërtuar dokumentin.');
+  for(let attempt=0;attempt<8;attempt++) {
+    let attemptedNumber;
+    try { return await runTransaction(db,async tx=>{
+      const [numbered,sequence,record]=await Promise.all([tx.get(ref),tx.get(counter),tx.get(doc(db,kind,id))]);
+      if(numbered.exists())return numbered.data().number;
+      if(!record.exists())throw Error('Regjistrimi nuk ekziston.');
+      const number=(sequence.exists()?sequence.data().lastNumber:0)+1;
+      if(!Number.isSafeInteger(number)||number<1||number>999999999)throw Error('Numërtimi i dokumenteve nuk është i vlefshëm.');
+      attemptedNumber=number;
+      tx.set(counter,{lastNumber:number,recordId:id});
+      tx.set(ref,{kind,recordId:id,number,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});
+      return number;
+    }); } catch(error) {
+      // Rules may reject a stale proposed number before the SDK retries its
+      // transaction. Retry only if another reservation advanced the counter.
+      if(!String(error.code).endsWith('permission-denied')||!attemptedNumber||attempt===7)throw error;
+      const [numbered,sequence]=await Promise.all([getDoc(ref),getDoc(counter)]);
+      if(numbered.exists())return numbered.data().number;
+      if(!sequence.exists()||sequence.data().lastNumber<attemptedNumber)throw error;
+    }
+  }
 }
