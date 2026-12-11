@@ -1339,6 +1339,55 @@ dialog::backdrop {
   }
 }
 
+/* Printable private documents are rendered from the saved records. */
+.document-dialog{max-width:960px;background:#f3f6fa}
+.document-dialog .dialog-body{padding:20px}
+.document-help{font-size:14px;line-height:1.6;margin:0 0 20px}
+.business-document{background:#fff;color:#283b4d;padding:28px 32px;font-size:14px;line-height:1.5;border:1px solid #dce5ed;overflow-wrap:anywhere}
+.business-document h2{font-size:20px;line-height:1.35;margin:18px 0 6px;color:#0879bf}
+.business-document h3{font-size:15px;color:#0879bf;margin:20px 0 12px;border-bottom:1px solid #cfdfec;padding-bottom:7px}
+.document-header{display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:3px solid #229deb;padding-bottom:14px}
+.document-header img{width:156px;height:40px;object-fit:contain}
+.document-header div{display:grid;text-align:right;font-size:12px;gap:3px}
+.document-reference{font-family:monospace;margin:0 0 18px;overflow-wrap:anywhere}
+.document-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 28px;margin:16px 0}
+.document-fields div{min-width:0}.document-fields dt{font-size:12px;color:#5a6b7a}.document-fields dd{margin:3px 0 0;font-weight:700;white-space:pre-wrap}
+.document-wide{grid-column:1/-1}
+.document-notes{white-space:pre-wrap}
+.document-write-line{margin:18px 0;overflow-wrap:anywhere}
+.document-signatures{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:28px 0 20px;break-inside:avoid}
+.document-signatures div{display:grid;gap:13px;min-width:0}.document-signatures strong{font-size:12px}.document-signatures span{font-size:12px}
+.document-table-wrap{overflow-x:auto}.business-document table{width:100%;font-size:12px;table-layout:fixed;white-space:normal}
+.business-document th{font-size:10px;background:#edf7ff;color:#283b4d;white-space:normal;padding:8px}
+.business-document td{padding:12px 7px;vertical-align:top;border:1px solid #dce5ed;white-space:pre-wrap;overflow-wrap:anywhere}
+.business-document tbody tr:last-child td{border-bottom:1px solid #dce5ed}
+.business-document tr{break-inside:avoid}.business-document thead{display:table-header-group}
+.business-document th:nth-child(1){width:17%}.business-document th:nth-child(2){width:9%}.business-document th:nth-child(3){width:30%}
+.document-footer{font-size:10px;border-top:1px solid #dce5ed;margin:20px 0 0;padding-top:10px;color:#5a6b7a}
+.document-amount{display:flex;align-items:center;justify-content:space-between;border-block:1px solid #cfdfec;padding:10px 0;gap:16px}.document-amount strong{font-size:23px;color:#0879bf}
+.voucher-copies{display:grid;gap:24px}.payment-voucher{break-inside:avoid}
+.document-void{border:2px solid #a82222;padding:10px;color:#a82222}.document-void p{margin:6px 0 0}
+@media(max-width:600px){.document-dialog .dialog-body{padding:12px}.business-document{padding:20px 14px}.document-header{gap:10px}.document-header div{font-size:10px}.document-header img{width:130px;height:auto}.document-fields,.document-signatures{grid-template-columns:1fr}.business-document table{min-width:600px}}
+@media print{
+  @page{size:A4;margin:12mm}
+  html:has(.document-dialog[open]){background:#fff}
+  body:has(.document-dialog[open]){background:white;margin:0;color:#283b4d}
+  dialog.document-dialog[open]{display:block;position:static;inset:auto;width:100%;max-width:none;height:auto;max-height:none;overflow:visible;padding:0;margin:0;background:#fff}
+  .document-dialog .dialog-head,.document-dialog .dialog-actions,.document-dialog .no-print{display:none!important}
+  .document-dialog .dialog-body{padding:0;overflow:visible}
+  .business-document{padding:0;border:0;font-size:10pt;line-height:1.4;box-shadow:none}
+  .business-document h2{font-size:15pt;margin-top:12px}.business-document h3{font-size:11pt;margin-top:16px;break-after:avoid}
+  .document-header{padding-bottom:9px}.document-fields{grid-template-columns:1fr 1fr;gap:8px 22px;margin:12px 0}
+  .document-fields dt{font-size:8pt}.document-fields dd{font-size:10pt}.document-reference{font-size:9pt;margin-bottom:12px}
+  .document-signatures{grid-template-columns:1fr 1fr;margin:22px 0 16px;gap:24px}.document-signatures span,.document-signatures strong{font-size:8pt}
+  .document-table-wrap{overflow:visible}.business-document table{min-width:0;font-size:8pt}.business-document th{font-size:7pt}.business-document th,.business-document td{padding:8px 5px}
+  .document-footer{display:block;font-size:7pt;margin-top:14px}
+  .voucher-copies{display:block}.payment-voucher+.payment-voucher{margin-top:22px;padding-top:22px;border-top:1px dashed #8395a5}
+  .payment-voucher h2{font-size:14pt}.payment-voucher .document-fields{gap:6px 22px}.payment-voucher .document-signatures{margin-top:20px;margin-bottom:12px;gap:22px}.payment-voucher .document-signatures div{gap:10px}
+  .payment-voucher .document-amount{margin:10px 0;padding:6px 0}.payment-voucher .document-amount strong{font-size:17pt}
+  .document-void{color:#a82222;border-color:#a82222}
+}
+
 /* Official Handikos palette, logo, typography and website-style header. */
 h1,h2,h3,.eyebrow,.nav-label,.btn,nav a,.stat-value,.report-card strong{font-family:Montserrat,Arial,sans-serif}
 body{color:#435061}.shell{display:flex;flex-direction:column}.workspace{display:contents}

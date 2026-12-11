@@ -1,4 +1,5 @@
 import * as store from "./data.js";
+import { handoverDocument, paymentVoucher, documentReference } from "./documents.js";
 import {
   OWNER,
   TYPES,
@@ -737,10 +738,40 @@ async function loadAdmin() {
     toast(friendly(e), true);
   }
 }
+let currentDocument = null;
 function showDialog(title, body, actions = "") {
+  currentDocument = null;
+  modal.classList.remove("document-dialog");
   modal.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${h(title)}</h2><button type="button" class="icon-button" data-action="close" aria-label="Mbyll dritaren">${icon("close")}</button></div><div class="dialog-body">${body}</div>${actions ? `<div class="dialog-actions">${actions}</div>` : ""}`;
   if (!modal.open) modal.showModal();
 }
+function openDocument(kind, id) {
+  const record = data[kind]?.find(x => x.id === id);
+  if (!record || !["loans", "payments"].includes(kind))
+    throw Error("Dokumenti nuk u gjet. Hapeni sërish regjistrimin.");
+  showDialog(
+    kind === "loans" ? "Dokumenti i dorëzimit dhe kthimit" : "Vauçeri i pagesës",
+    `<p class="document-help no-print">Kontrolloni të dhënat, pastaj printoni ose zgjidhni “Ruaj si PDF” në dritaren e printimit. Nënshkrimet plotësohen në letër.${kind === "loans" ? " Ruajeni të njëjtin dokument edhe për kthimin e pajisjes." : " Dorëzojani njërën kopje anëtarit dhe ruajeni tjetrën për Handikos Ferizaj."}</p><div class="document-preview"></div>`,
+    act("Kthehu te regjistrimi", "detail", `data-kind="${kind}" data-id="${h(id)}"`) + act("Printo / Ruaj PDF", "print-document", "", "primary"),
+  );
+  currentDocument = { kind, id };
+  modal.classList.add("document-dialog");
+  refreshDocument();
+}
+function refreshDocument() {
+  if (!currentDocument || !modal.open) return;
+  const { kind, id } = currentDocument;
+  const record = data[kind]?.find(x => x.id === id);
+  if (!record || !user || !role) { modal.close(); return; }
+  modal.querySelector(".document-preview").innerHTML = kind === "loans"
+    ? handoverDocument(record, data.returns)
+    : paymentVoucher(record, data.members.find(x => x.id === record.memberId));
+}
+modal.addEventListener("close", () => {
+  currentDocument = null;
+  modal.classList.remove("document-dialog");
+});
+window.addEventListener("beforeprint", refreshDocument);
 function field(def, value, readonly = false) {
   const [key, label, type, required] = def,
     req = required ? "required" : "",
@@ -897,7 +928,7 @@ function detail(kind, id) {
       payments = data.payments
         .filter((p) => p.memberId === id)
         .sort((a, b) => b.date.localeCompare(a.date));
-    body += `<h3 class="section-title">Pagesat dhe statusi</h3><p>${badge(m.status)} <span class="subtitle">Të paguara në periudhën aktuale: ${money(m.paid)} · Mbeten: ${money(m.due)}</span></p>${canEdit() && !r.archived ? act(icon("plus") + "Shto pagesë", "payment", attrs) + " " + act("Rinovo anëtarësinë", "renew", attrs) : ""}<div class="table-wrap"><table><thead><tr><th>DATA</th><th>SHUMA</th><th>MËNYRA</th><th>STATUSI</th><th></th></tr></thead><tbody>${payments.map((p) => `<tr><td>${date(p.date)}</td><td>${money(p.amount)}</td><td>${h(p.method)}</td><td>${badge(p.voided ? "Anuluar" : "E pranuar")}</td><td>${!p.voided && canEdit() ? act("Anulo", "void-payment", `data-id="${p.id}"`, "small") : ""}</td></tr>`).join("")}</tbody></table></div>`;
+    body += `<h3 class="section-title">Pagesat dhe statusi</h3><p>${badge(m.status)} <span class="subtitle">Të paguara në periudhën aktuale: ${money(m.paid)} · Mbeten: ${money(m.due)}</span></p>${canEdit() && !r.archived ? act(icon("plus") + "Shto pagesë", "payment", attrs) + " " + act("Rinovo anëtarësinë", "renew", attrs) : ""}<div class="table-wrap"><table><thead><tr><th>DATA</th><th>SHUMA</th><th>MËNYRA</th><th>STATUSI</th><th></th></tr></thead><tbody>${payments.map((p) => `<tr><td>${date(p.date)}</td><td>${money(p.amount)}</td><td>${h(p.method)}</td><td>${badge(p.voided ? "Anuluar" : "E pranuar")}</td><td>${act("Vauçer", "document", `data-kind="payments" data-id="${h(p.id)}"`, "small") + (!p.voided && canEdit() ? " " + act("Anulo", "void-payment", `data-id="${p.id}"`, "small") : "")}</td></tr>`).join("")}</tbody></table></div>`;
   }
   if (kind === "equipment" && data.repairs.some((x) => x.equipmentId === id))
     body += `<h3 class="section-title">Riparimet e përfunduara</h3>${data.repairs
@@ -918,6 +949,10 @@ function detail(kind, id) {
       )
       .join("")}`;
   }
+  if (["loans", "payments"].includes(kind))
+    body += `<div class="action-row">${act(icon("file") + (kind === "loans" ? "Dokumenti i dorëzimit dhe kthimit" : "Vauçeri i pagesës"), "document", attrs)}</div><p class="subtitle">${kind === "loans" ? "Një dokument i vetëm për pranimin e pajisjes nga përfituesi dhe kthimin e saj në Handikos Ferizaj." : "Hapni dhe printoni vauçerin e kësaj pagese. Kopjet mbeten të qasshme nga ky regjistrim."}</p>`;
+  if (kind === "returns")
+    body += `<div class="action-row">${act("Dokumenti i dorëzimit dhe kthimit", "document", `data-kind="loans" data-id="${h(r.loanId)}"`)}</div>`;
   if (kind === "payments" && r.voided)
     body += `<div class="notice">Pagesë e anuluar: ${h(r.voidReason)}</div>`;
   if (kind === "payments" && !r.voided && canEdit())
@@ -1043,6 +1078,20 @@ document.addEventListener("click", async (e) => {
       case "detail":
         detail(kind, id);
         break;
+      case "document":
+        openDocument(kind, id);
+        break;
+      case "print-document": {
+        refreshDocument();
+        if (!currentDocument || !modal.open) break;
+        await document.fonts.ready;
+        await Promise.all([...modal.querySelectorAll("img")].map(img => img.decode().catch(() => {})));
+        if (!currentDocument || !modal.open) break;
+        const previousTitle = document.title;
+        document.title = `Handikos-Ferizaj-${documentReference(currentDocument.kind, currentDocument.id)}`;
+        try { window.print(); } finally { document.title = previousTitle; }
+        break;
+      }
       case "close":
         modal.close();
         break;
@@ -1263,6 +1312,7 @@ modal.addEventListener("click", (e) => {
 store.watchSession(
   (nextUser, nextRole) => {
     stopData();
+    modal.close();
     user = nextUser;
     role = nextRole;
     data = store.emptyData();
@@ -1279,6 +1329,7 @@ store.watchSession(
         data = next;
         ready = loaded;
         dataError = "";
+        refreshDocument();
         render();
       },
       (err) => {

@@ -1,11 +1,11 @@
 {
   "name": "handikos-ferizaj-monitorimi",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "python3 -m http.server 4173 --bind 127.0.0.1",
-    "test": "node --test --test-isolation=none model.test.js",
+    "test": "node --test --test-isolation=none model.test.js documents.test.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-handikos-ferizaj 'node --test security.test.js'"
   },
   "devDependencies": {

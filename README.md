@@ -16,6 +16,8 @@ Projekti Firebase: `handikos-ferizaj-monitorimi`, llogaria administruese `monito
 ## Funksionet
 
 - **Pajisjet:** emërtimi, lloji, burimi, sasia, data dhe gjendja në pranim; të dhënat e përfituesit, data dhe sasia e dorëzimit; kthime të pjesshme, gjendja pas kthimit dhe riparime. Stoku përditësohet në transaksione që parandalojnë shpërndarjen e së njëjtës sasi nga dy përdorues njëkohësisht. Çdo pranim i ri ruhet si regjistrim më vete. Sasia/data/gjendja e pranimit mund të korrigjohen para lëvizjes së parë; më pas mbeten historik. Lëvizjet futen sipas rendit kronologjik për të ruajtur saktësinë e raporteve historike.
+- **Dokumentet për pajisjet:** te dorëzimi ose kthimi hapni “Dokumenti i dorëzimit dhe kthimit”. Një formular me referencë DP- përmban dorëzimin, nënshkrimet dhe kthimet e pjesshme; printohet ose ruhet si PDF. Nënshkrimet plotësohen në letër. Kthimi duhet regjistruar veçmas në aplikacion për përditësimin e stokut.
+- **Vauçerët e pagesave:** nga pagesa ose historiku i anëtarit hapni vauçerin VP-. Printohen kopja e anëtarit dhe kopja e Handikos Ferizaj. Mund të rihapen nga të gjithë përdoruesit e autorizuar; pagesat e anuluara shënohen si të pavlefshme. Dokumentet rigjenerohen nga regjistrimet aktuale, pa ruajtur kopje shtesë të të dhënave personale ose nënshkrime elektronike.
 - **Anëtarësia:** të gjitha të dhënat personale dhe të kontaktit, periudha e anëtarësisë, tarifa, pagesa të pjesshme/të plota, data dhe mënyra e pagesës. Statusi llogaritet automatikisht. Pagesat e gabuara anulohen me arsye, duke ruajtur historikun. Për rinovim përdorni “Rinovo anëtarësinë”; periudha, tarifa dhe pagesat e vjetra mbeten në historik.
 - **Marrëveshjet:** institucioni, lloji, referenca, qëllimi, datat, vlera, përgjegjësi dhe vazhdimi. Statuset varen nga datat; afati brenda 30 ditëve shfaqet si “Në përfundim”. PDF mund të bashkëngjitet pas ruajtjes së marrëveshjes.
 - **Aktivitetet:** lloji, data, vendi, qëllimi, grupi i synuar, pjesëmarrësit, partnerët, përgjegjësit, financimi dhe rezultatet. Statuset: Realizuar, Planifikuar, Anuluar.
@@ -81,3 +83,11 @@ Ruani kopje rezervë të rregullta nga Administrimi në një vend të kontrollua
 Hapni `udhezuesi.html` nga menyja **Udhëzuesi**, ose shkarkoni `Udhezuesi_Handikos_Ferizaj.pdf` dhe `Udhezuesi_Handikos_Ferizaj.docx`. Dokumenti mbulon 17 kapituj për të gjitha veçoritë e aplikacionit. Për të rigjeneruar dokumentet nga HTML: instaloni `python-docx`, `reportlab` dhe `lxml`, pastaj ekzekutoni `python3 build-guide.py`.
 
 Pamja përdor logon zyrtare të Handikos Ferizaj, paletën blu/cian të faqeve zyrtare dhe fontet Montserrat e Karla të ruajtura lokalisht. Burimet vizuale: https://handikosferizaj.org/ dhe https://handi-kos.org/.
+
+Kontrolli i dokumenteve me të dhëna të izoluara (kërkon Playwright dhe Chromium):
+
+```sh
+HANDIKOS_BROWSER_MODULES=/path/to/playwright/package.json node documents.browser.test.js
+```
+
+Ky kontroll bllokon kërkesat jashtë serverit lokal dhe nuk lidhet me Firebase. PDF-të e kontrollit ruhen vetëm në `/tmp/handikos-document-qa`.
